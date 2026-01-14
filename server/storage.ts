@@ -1,4 +1,10 @@
 import {
+  clients,
+  routines,
+  exercises,
+  dayAssignments,
+  weekControls,
+  attendances,
   type Client,
   type InsertClient,
   type Routine,
@@ -12,6 +18,8 @@ import {
   type Attendance,
   type InsertAttendance,
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, and } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
 export interface IStorage {
@@ -31,13 +39,13 @@ export interface IStorage {
   deleteRoutine(id: string): Promise<boolean>;
 
   // Exercises
-  getExercisesByRoutine(routineId: string): Promise<Exercise[]>;
+  getExercisesByRoutine(routineId: string): Promise<any[]>;
   getExercise(id: string): Promise<Exercise | undefined>;
   createExercise(exercise: InsertExercise): Promise<Exercise>;
   updateExercise(id: string, exercise: Partial<InsertExercise>): Promise<Exercise | undefined>;
   deleteExercise(id: string): Promise<boolean>;
-  replaceExercises(routineId: string, exercises: Omit<Exercise, "id">[]): Promise<Exercise[]>;
-  getExercisesByClient(clientId: string): Promise<Record<string, Exercise[]>>;
+  replaceExercises(routineId: string, exercises: any[]): Promise<any[]>;
+  getExercisesByClient(clientId: string): Promise<Record<string, any[]>>;
 
   // Day Assignments
   getDayAssignmentsByClient(clientId: string): Promise<DayAssignment[]>;
@@ -56,195 +64,157 @@ export interface IStorage {
   toggleAttendance(clientId: string, date: string, routineId: string | null): Promise<Attendance>;
 }
 
-export class MemStorage implements IStorage {
-  private clients: Map<string, Client>;
-  private routines: Map<string, Routine>;
-  private exercises: Map<string, Exercise>;
-  private dayAssignments: Map<string, DayAssignment>;
-  private weekControls: Map<string, WeekControl>;
-  private attendances: Map<string, Attendance>;
-
-  constructor() {
-    this.clients = new Map();
-    this.routines = new Map();
-    this.exercises = new Map();
-    this.dayAssignments = new Map();
-    this.weekControls = new Map();
-    this.attendances = new Map();
+// Helper to parse weights from JSON string to array
+function parseWeights(weightsStr: string | null): (number | null)[] {
+  if (!weightsStr) return [null];
+  try {
+    const parsed = JSON.parse(weightsStr);
+    if (Array.isArray(parsed)) return parsed;
+    return [null];
+  } catch {
+    return [null];
   }
+}
 
+// Helper to serialize weights array to JSON string
+function serializeWeights(weights: any): string {
+  if (!weights) return "[null]";
+  if (Array.isArray(weights)) {
+    return JSON.stringify(weights.map((w: any) => w != null ? (typeof w === 'number' ? w : parseFloat(w)) : null));
+  }
+  if (typeof weights === 'number') return JSON.stringify([weights]);
+  if (typeof weights === 'string') return JSON.stringify([parseFloat(weights) || null]);
+  return "[null]";
+}
+
+// Transform exercise from DB format to API format
+function transformExercise(ex: Exercise): any {
+  return {
+    ...ex,
+    weights1: parseWeights(ex.weights1),
+    weights2: parseWeights(ex.weights2),
+    weights3: parseWeights(ex.weights3),
+    weights4: parseWeights(ex.weights4),
+  };
+}
+
+export class DatabaseStorage implements IStorage {
   // Clients
   async getClients(): Promise<Client[]> {
-    return Array.from(this.clients.values());
+    return await db.select().from(clients);
   }
 
   async getClient(id: string): Promise<Client | undefined> {
-    return this.clients.get(id);
+    const [client] = await db.select().from(clients).where(eq(clients.id, id));
+    return client || undefined;
   }
 
   async createClient(insertClient: InsertClient): Promise<Client> {
     const id = randomUUID();
-    const client: Client = { ...insertClient, id };
-    this.clients.set(id, client);
+    const [client] = await db.insert(clients).values({ ...insertClient, id }).returning();
     return client;
   }
 
   async updateClient(id: string, updates: Partial<InsertClient>): Promise<Client | undefined> {
-    const client = this.clients.get(id);
-    if (!client) return undefined;
-    const updated = { ...client, ...updates };
-    this.clients.set(id, updated);
-    return updated;
+    const [client] = await db.update(clients).set(updates).where(eq(clients.id, id)).returning();
+    return client || undefined;
   }
 
   async deleteClient(id: string): Promise<boolean> {
-    // Delete related data
-    const routines = await this.getRoutinesByClient(id);
-    for (const routine of routines) {
-      await this.deleteRoutine(routine.id);
-    }
-
-    // Delete day assignments
-    for (const [key, assignment] of this.dayAssignments) {
-      if (assignment.clientId === id) {
-        this.dayAssignments.delete(key);
-      }
-    }
-
-    // Delete week controls
-    for (const [key, control] of this.weekControls) {
-      if (control.clientId === id) {
-        this.weekControls.delete(key);
-      }
-    }
-
-    // Delete attendances
-    for (const [key, attendance] of this.attendances) {
-      if (attendance.clientId === id) {
-        this.attendances.delete(key);
-      }
-    }
-
-    return this.clients.delete(id);
+    const result = await db.delete(clients).where(eq(clients.id, id)).returning();
+    return result.length > 0;
   }
 
   // Routines
   async getRoutines(): Promise<Routine[]> {
-    return Array.from(this.routines.values());
+    return await db.select().from(routines);
   }
 
   async getRoutinesByClient(clientId: string): Promise<Routine[]> {
-    return Array.from(this.routines.values()).filter((r) => r.clientId === clientId);
+    return await db.select().from(routines).where(eq(routines.clientId, clientId));
   }
 
   async getRoutine(id: string): Promise<Routine | undefined> {
-    return this.routines.get(id);
+    const [routine] = await db.select().from(routines).where(eq(routines.id, id));
+    return routine || undefined;
   }
 
   async createRoutine(insertRoutine: InsertRoutine): Promise<Routine> {
     const id = randomUUID();
-    const routine: Routine = { ...insertRoutine, id };
-    this.routines.set(id, routine);
+    const [routine] = await db.insert(routines).values({ ...insertRoutine, id }).returning();
     return routine;
   }
 
   async updateRoutine(id: string, updates: Partial<InsertRoutine>): Promise<Routine | undefined> {
-    const routine = this.routines.get(id);
-    if (!routine) return undefined;
-    const updated = { ...routine, ...updates };
-    this.routines.set(id, updated);
-    return updated;
+    const [routine] = await db.update(routines).set(updates).where(eq(routines.id, id)).returning();
+    return routine || undefined;
   }
 
   async deleteRoutine(id: string): Promise<boolean> {
-    // Delete exercises
-    for (const [key, exercise] of this.exercises) {
-      if (exercise.routineId === id) {
-        this.exercises.delete(key);
-      }
-    }
-    return this.routines.delete(id);
+    const result = await db.delete(routines).where(eq(routines.id, id)).returning();
+    return result.length > 0;
   }
 
   // Exercises
-  async getExercisesByRoutine(routineId: string): Promise<Exercise[]> {
-    return Array.from(this.exercises.values())
-      .filter((e) => e.routineId === routineId)
-      .sort((a, b) => a.order - b.order);
+  async getExercisesByRoutine(routineId: string): Promise<any[]> {
+    const result = await db.select().from(exercises).where(eq(exercises.routineId, routineId));
+    return result.sort((a, b) => a.order - b.order).map(transformExercise);
   }
 
   async getExercise(id: string): Promise<Exercise | undefined> {
-    return this.exercises.get(id);
+    const [exercise] = await db.select().from(exercises).where(eq(exercises.id, id));
+    return exercise || undefined;
   }
 
   async createExercise(insertExercise: InsertExercise): Promise<Exercise> {
     const id = randomUUID();
-    const exercise: Exercise = { ...insertExercise, id };
-    this.exercises.set(id, exercise);
+    const [exercise] = await db.insert(exercises).values({ ...insertExercise, id }).returning();
     return exercise;
   }
 
   async updateExercise(id: string, updates: Partial<InsertExercise>): Promise<Exercise | undefined> {
-    const exercise = this.exercises.get(id);
-    if (!exercise) return undefined;
-    const updated = { ...exercise, ...updates };
-    this.exercises.set(id, updated);
-    return updated;
+    const [exercise] = await db.update(exercises).set(updates).where(eq(exercises.id, id)).returning();
+    return exercise || undefined;
   }
 
   async deleteExercise(id: string): Promise<boolean> {
-    return this.exercises.delete(id);
+    const result = await db.delete(exercises).where(eq(exercises.id, id)).returning();
+    return result.length > 0;
   }
 
-  async replaceExercises(routineId: string, exercises: any[]): Promise<Exercise[]> {
+  async replaceExercises(routineId: string, newExercises: any[]): Promise<any[]> {
     // Delete existing exercises
-    for (const [key, exercise] of this.exercises) {
-      if (exercise.routineId === routineId) {
-        this.exercises.delete(key);
-      }
-    }
+    await db.delete(exercises).where(eq(exercises.routineId, routineId));
 
-    // Helper to parse weight arrays
-    const parseWeights = (weights: any): (number | null)[] => {
-      if (!weights) return [null];
-      if (Array.isArray(weights)) {
-        return weights.map((w: any) => w != null ? (typeof w === 'number' ? w : parseFloat(w)) : null);
-      }
-      // Legacy single value support
-      if (typeof weights === 'number') return [weights];
-      if (typeof weights === 'string') return [parseFloat(weights) || null];
-      return [null];
-    };
-
-    // Create new exercises with proper typing and ordering
-    const created: Exercise[] = [];
-    for (let i = 0; i < exercises.length; i++) {
+    // Create new exercises
+    const created: any[] = [];
+    for (let i = 0; i < newExercises.length; i++) {
+      const ex = newExercises[i];
       const id = randomUUID();
-      const ex = exercises[i];
-      const exercise: Exercise = {
+      const exercise = {
         id,
         routineId,
         name: ex.name || "",
         sets: typeof ex.sets === 'number' ? ex.sets : parseInt(ex.sets) || 3,
         reps: typeof ex.reps === 'number' ? ex.reps : parseInt(ex.reps) || 10,
-        weights1: parseWeights(ex.weights1),
-        weights2: parseWeights(ex.weights2),
-        weights3: parseWeights(ex.weights3),
-        weights4: parseWeights(ex.weights4),
+        weights1: serializeWeights(ex.weights1),
+        weights2: serializeWeights(ex.weights2),
+        weights3: serializeWeights(ex.weights3),
+        weights4: serializeWeights(ex.weights4),
         order: i,
       };
-      this.exercises.set(id, exercise);
-      created.push(exercise);
+      const [inserted] = await db.insert(exercises).values(exercise).returning();
+      created.push(transformExercise(inserted));
     }
 
     return created;
   }
 
-  async getExercisesByClient(clientId: string): Promise<Record<string, Exercise[]>> {
-    const routines = await this.getRoutinesByClient(clientId);
-    const result: Record<string, Exercise[]> = {};
+  async getExercisesByClient(clientId: string): Promise<Record<string, any[]>> {
+    const clientRoutines = await this.getRoutinesByClient(clientId);
+    const result: Record<string, any[]> = {};
     
-    for (const routine of routines) {
+    for (const routine of clientRoutines) {
       result[routine.id] = await this.getExercisesByRoutine(routine.id);
     }
     
@@ -253,123 +223,111 @@ export class MemStorage implements IStorage {
 
   // Day Assignments
   async getDayAssignmentsByClient(clientId: string): Promise<DayAssignment[]> {
-    return Array.from(this.dayAssignments.values()).filter((a) => a.clientId === clientId);
+    return await db.select().from(dayAssignments).where(eq(dayAssignments.clientId, clientId));
   }
 
-  async setDayAssignment(
-    clientId: string,
-    day: string,
-    routineId: string | null
-  ): Promise<DayAssignment> {
-    const key = `${clientId}-${day}`;
-    const existing = this.dayAssignments.get(key);
+  async setDayAssignment(clientId: string, day: string, routineId: string | null): Promise<DayAssignment> {
+    const [existing] = await db.select().from(dayAssignments)
+      .where(and(eq(dayAssignments.clientId, clientId), eq(dayAssignments.day, day)));
 
     if (existing) {
-      const updated = { ...existing, routineId };
-      this.dayAssignments.set(key, updated);
+      const [updated] = await db.update(dayAssignments)
+        .set({ routineId })
+        .where(eq(dayAssignments.id, existing.id))
+        .returning();
       return updated;
     }
 
-    const assignment: DayAssignment = {
-      id: randomUUID(),
+    const id = randomUUID();
+    const [assignment] = await db.insert(dayAssignments).values({
+      id,
       clientId,
-      day: day as any,
+      day,
       routineId,
-    };
-    this.dayAssignments.set(key, assignment);
+    }).returning();
     return assignment;
   }
 
   // Week Control
   async getWeekControls(): Promise<WeekControl[]> {
-    return Array.from(this.weekControls.values());
+    return await db.select().from(weekControls);
   }
 
   async getWeekControlByClient(clientId: string): Promise<WeekControl | undefined> {
-    return Array.from(this.weekControls.values()).find(
-      (wc) => wc.clientId === clientId && wc.isActive
-    );
+    const [control] = await db.select().from(weekControls)
+      .where(and(eq(weekControls.clientId, clientId), eq(weekControls.isActive, true)));
+    return control || undefined;
   }
 
   async startWeekControl(clientId: string): Promise<WeekControl> {
     // Stop any existing active control
-    for (const [key, control] of this.weekControls) {
-      if (control.clientId === clientId && control.isActive) {
-        this.weekControls.set(key, { ...control, isActive: false, endDate: new Date().toISOString() });
-      }
-    }
+    await db.update(weekControls)
+      .set({ isActive: false, endDate: new Date().toISOString() })
+      .where(and(eq(weekControls.clientId, clientId), eq(weekControls.isActive, true)));
 
     const id = randomUUID();
-    const weekControl: WeekControl = {
+    const [control] = await db.insert(weekControls).values({
       id,
       clientId,
       startDate: new Date().toISOString(),
       endDate: null,
       currentWeek: 1,
       isActive: true,
-    };
-    this.weekControls.set(id, weekControl);
-    return weekControl;
+    }).returning();
+    return control;
   }
 
   async stopWeekControl(clientId: string): Promise<WeekControl | undefined> {
-    for (const [key, control] of this.weekControls) {
-      if (control.clientId === clientId && control.isActive) {
-        const updated = { ...control, isActive: false, endDate: new Date().toISOString() };
-        this.weekControls.set(key, updated);
-        return updated;
-      }
-    }
-    return undefined;
+    const [control] = await db.update(weekControls)
+      .set({ isActive: false, endDate: new Date().toISOString() })
+      .where(and(eq(weekControls.clientId, clientId), eq(weekControls.isActive, true)))
+      .returning();
+    return control || undefined;
   }
 
   async updateWeekControl(id: string, updates: Partial<WeekControl>): Promise<WeekControl | undefined> {
-    const control = this.weekControls.get(id);
-    if (!control) return undefined;
-    const updated = { ...control, ...updates };
-    this.weekControls.set(id, updated);
-    return updated;
+    const [control] = await db.update(weekControls)
+      .set(updates)
+      .where(eq(weekControls.id, id))
+      .returning();
+    return control || undefined;
   }
 
   // Attendances
   async getAttendances(): Promise<Attendance[]> {
-    return Array.from(this.attendances.values());
+    return await db.select().from(attendances);
   }
 
   async getAttendancesByClient(clientId: string): Promise<Attendance[]> {
-    return Array.from(this.attendances.values()).filter((a) => a.clientId === clientId);
+    return await db.select().from(attendances).where(eq(attendances.clientId, clientId));
   }
 
-  async toggleAttendance(
-    clientId: string,
-    date: string,
-    routineId: string | null
-  ): Promise<Attendance> {
+  async toggleAttendance(clientId: string, date: string, routineId: string | null): Promise<Attendance> {
     const weekControl = await this.getWeekControlByClient(clientId);
     const weekControlId = weekControl?.id ?? "";
 
-    const key = `${clientId}-${date}`;
-    const existing = Array.from(this.attendances.values()).find(
-      (a) => a.clientId === clientId && a.date === date
-    );
+    const [existing] = await db.select().from(attendances)
+      .where(and(eq(attendances.clientId, clientId), eq(attendances.date, date)));
 
     if (existing) {
-      const updated = { ...existing, attended: !existing.attended, routineId };
-      this.attendances.set(existing.id, updated);
+      const [updated] = await db.update(attendances)
+        .set({ attended: !existing.attended, routineId })
+        .where(eq(attendances.id, existing.id))
+        .returning();
       return updated;
     }
 
-    const attendance: Attendance = {
-      id: randomUUID(),
+    const id = randomUUID();
+    const [attendance] = await db.insert(attendances).values({
+      id,
       clientId,
       weekControlId,
       date,
       routineId,
       attended: true,
-    };
-    this.attendances.set(attendance.id, attendance);
+    }).returning();
     return attendance;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();

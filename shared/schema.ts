@@ -1,91 +1,122 @@
+import { pgTable, text, integer, boolean, real } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Client schema
-export const clientSchema = z.object({
-  id: z.string(),
-  name: z.string().min(1, "El nombre es requerido"),
-  whatsapp: z.string().min(1, "El número de WhatsApp es requerido"),
-  age: z.coerce.number().optional(),
-  notes: z.string().optional(),
+// Clients table
+export const clients = pgTable("clients", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  whatsapp: text("whatsapp").notNull(),
+  age: integer("age"),
+  notes: text("notes"),
 });
 
-export const insertClientSchema = clientSchema.omit({ id: true }).extend({
-  age: z.union([z.coerce.number(), z.undefined()]).optional(),
-});
-export type Client = z.infer<typeof clientSchema>;
+export const clientsRelations = relations(clients, ({ many }) => ({
+  routines: many(routines),
+  dayAssignments: many(dayAssignments),
+  weekControls: many(weekControls),
+  attendances: many(attendances),
+}));
+
+export const insertClientSchema = createInsertSchema(clients).omit({ id: true });
+export type Client = typeof clients.$inferSelect;
 export type InsertClient = z.infer<typeof insertClientSchema>;
 
-// Exercise schema with 4 weight columns (for 8 weeks, 2 weeks per column)
-// Each weight column is an array to support combined exercises with multiple weights
-export const exerciseSchema = z.object({
-  id: z.string(),
-  routineId: z.string(),
-  name: z.string().default(""),
-  sets: z.coerce.number().min(1).default(3),
-  reps: z.coerce.number().min(1).default(10),
-  weights1: z.array(z.coerce.number().nullable()).default([null]), // Semanas 1-2
-  weights2: z.array(z.coerce.number().nullable()).default([null]), // Semanas 3-4
-  weights3: z.array(z.coerce.number().nullable()).default([null]), // Semanas 5-6
-  weights4: z.array(z.coerce.number().nullable()).default([null]), // Semanas 7-8
-  order: z.coerce.number().default(0),
+// Routines table
+export const routines = pgTable("routines", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
 });
 
-export const insertExerciseSchema = exerciseSchema.omit({ id: true });
-export type Exercise = z.infer<typeof exerciseSchema>;
-export type InsertExercise = z.infer<typeof insertExerciseSchema>;
+export const routinesRelations = relations(routines, ({ one, many }) => ({
+  client: one(clients, { fields: [routines.clientId], references: [clients.id] }),
+  exercises: many(exercises),
+}));
 
-// Routine schema
-export const routineSchema = z.object({
-  id: z.string(),
-  name: z.string().min(1, "El nombre de la rutina es requerido"),
-  clientId: z.string(),
-});
-
-export const insertRoutineSchema = routineSchema.omit({ id: true });
-export type Routine = z.infer<typeof routineSchema>;
+export const insertRoutineSchema = createInsertSchema(routines).omit({ id: true });
+export type Routine = typeof routines.$inferSelect;
 export type InsertRoutine = z.infer<typeof insertRoutineSchema>;
 
-// Day assignment - which routine is assigned to which day
-export const dayAssignmentSchema = z.object({
-  id: z.string(),
-  clientId: z.string(),
-  day: z.enum(["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"]),
-  routineId: z.string().nullable(),
+// Exercises table - weights stored as JSON arrays
+export const exercises = pgTable("exercises", {
+  id: text("id").primaryKey(),
+  routineId: text("routine_id").notNull().references(() => routines.id, { onDelete: "cascade" }),
+  name: text("name").notNull().default(""),
+  sets: integer("sets").notNull().default(3),
+  reps: integer("reps").notNull().default(10),
+  weights1: text("weights1").default("[null]"), // JSON array string
+  weights2: text("weights2").default("[null]"),
+  weights3: text("weights3").default("[null]"),
+  weights4: text("weights4").default("[null]"),
+  order: integer("order").notNull().default(0),
 });
 
-export const insertDayAssignmentSchema = dayAssignmentSchema.omit({ id: true });
-export type DayAssignment = z.infer<typeof dayAssignmentSchema>;
+export const exercisesRelations = relations(exercises, ({ one }) => ({
+  routine: one(routines, { fields: [exercises.routineId], references: [routines.id] }),
+}));
+
+export const insertExerciseSchema = createInsertSchema(exercises).omit({ id: true });
+export type Exercise = typeof exercises.$inferSelect;
+export type InsertExercise = z.infer<typeof insertExerciseSchema>;
+
+// Day assignments table
+export const dayAssignments = pgTable("day_assignments", {
+  id: text("id").primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  day: text("day").notNull(),
+  routineId: text("routine_id").references(() => routines.id, { onDelete: "set null" }),
+});
+
+export const dayAssignmentsRelations = relations(dayAssignments, ({ one }) => ({
+  client: one(clients, { fields: [dayAssignments.clientId], references: [clients.id] }),
+  routine: one(routines, { fields: [dayAssignments.routineId], references: [routines.id] }),
+}));
+
+export const insertDayAssignmentSchema = createInsertSchema(dayAssignments).omit({ id: true });
+export type DayAssignment = typeof dayAssignments.$inferSelect;
 export type InsertDayAssignment = z.infer<typeof insertDayAssignmentSchema>;
 
-// Week control - tracks the current training cycle
-export const weekControlSchema = z.object({
-  id: z.string(),
-  clientId: z.string(),
-  startDate: z.string(), // ISO date string
-  endDate: z.string().nullable(), // null if still active
-  currentWeek: z.number().min(1).max(8).default(1),
-  isActive: z.boolean().default(true),
+// Week controls table
+export const weekControls = pgTable("week_controls", {
+  id: text("id").primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date"),
+  currentWeek: integer("current_week").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
 });
 
-export const insertWeekControlSchema = weekControlSchema.omit({ id: true });
-export type WeekControl = z.infer<typeof weekControlSchema>;
+export const weekControlsRelations = relations(weekControls, ({ one, many }) => ({
+  client: one(clients, { fields: [weekControls.clientId], references: [clients.id] }),
+  attendances: many(attendances),
+}));
+
+export const insertWeekControlSchema = createInsertSchema(weekControls).omit({ id: true });
+export type WeekControl = typeof weekControls.$inferSelect;
 export type InsertWeekControl = z.infer<typeof insertWeekControlSchema>;
 
-// Attendance record
-export const attendanceSchema = z.object({
-  id: z.string(),
-  clientId: z.string(),
-  weekControlId: z.string(),
-  date: z.string(), // ISO date string
-  routineId: z.string().nullable(),
-  attended: z.boolean().default(false),
+// Attendances table
+export const attendances = pgTable("attendances", {
+  id: text("id").primaryKey(),
+  clientId: text("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  weekControlId: text("week_control_id").notNull(),
+  date: text("date").notNull(),
+  routineId: text("routine_id"),
+  attended: boolean("attended").notNull().default(false),
 });
 
-export const insertAttendanceSchema = attendanceSchema.omit({ id: true });
-export type Attendance = z.infer<typeof attendanceSchema>;
+export const attendancesRelations = relations(attendances, ({ one }) => ({
+  client: one(clients, { fields: [attendances.clientId], references: [clients.id] }),
+  weekControl: one(weekControls, { fields: [attendances.weekControlId], references: [weekControls.id] }),
+}));
+
+export const insertAttendanceSchema = createInsertSchema(attendances).omit({ id: true });
+export type Attendance = typeof attendances.$inferSelect;
 export type InsertAttendance = z.infer<typeof insertAttendanceSchema>;
 
-// Days of the week
+// Days of the week constant
 export const DAYS_OF_WEEK = [
   { key: "lunes", label: "Lunes" },
   { key: "martes", label: "Martes" },
@@ -97,15 +128,3 @@ export const DAYS_OF_WEEK = [
 ] as const;
 
 export type DayKey = typeof DAYS_OF_WEEK[number]["key"];
-
-// Legacy user types (keeping for compatibility)
-export interface User {
-  id: string;
-  username: string;
-  password: string;
-}
-
-export interface InsertUser {
-  username: string;
-  password: string;
-}

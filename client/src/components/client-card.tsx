@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Phone, ChevronRight, Trash2 } from "lucide-react";
+import { Phone, Trash2 } from "lucide-react";
 import { type Client } from "@shared/schema";
 
 interface ClientCardProps {
@@ -19,25 +19,15 @@ export function ClientCard({ client, onDelete }: ClientCardProps) {
     .slice(0, 2);
 
   return (
-    <Card className="hover-elevate group" data-testid={`card-client-${client.id}`}>
-      <CardContent className="p-4">
-        <div className="flex items-center gap-4">
-          <Avatar className="h-12 w-12 border-2 border-primary/20">
-            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
-          <div className="flex-1 min-w-0">
-            <h3 className="font-semibold text-foreground truncate">{client.name}</h3>
-            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <Phone className="h-3.5 w-3.5" />
-              <span>{client.whatsapp}</span>
-            </div>
-            {client.age && (
-              <span className="text-xs text-muted-foreground">{client.age} años</span>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
+    <Link href={`/cliente/${client.id}`}>
+      <Card className="hover-elevate group cursor-pointer h-full" data-testid={`card-client-${client.id}`}>
+        <CardContent className="p-4 flex flex-col items-center text-center gap-3">
+          <div className="relative">
+            <Avatar className="h-16 w-16 border-2 border-primary/20">
+              <AvatarFallback className="bg-primary/10 text-primary font-semibold text-lg">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
             {onDelete && (
               <Button
                 size="icon"
@@ -47,20 +37,25 @@ export function ClientCard({ client, onDelete }: ClientCardProps) {
                   e.stopPropagation();
                   onDelete(client.id);
                 }}
-                className="opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
+                className="absolute -top-2 -right-2 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity bg-background text-destructive hover:bg-destructive hover:text-destructive-foreground rounded-full shadow-sm"
                 data-testid={`button-delete-client-${client.id}`}
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-3 w-3" />
               </Button>
             )}
-            <Link href={`/cliente/${client.id}`}>
-              <Button size="icon" variant="ghost" data-testid={`button-view-client-${client.id}`}>
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </Link>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+          <div className="flex-1 min-w-0 w-full">
+            <h3 className="font-semibold text-foreground truncate text-sm">{client.name}</h3>
+            <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground mt-1">
+              <Phone className="h-3 w-3" />
+              <span className="truncate">{client.whatsapp}</span>
+            </div>
+            {client.age && (
+              <span className="text-xs text-muted-foreground">{client.age} años</span>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }

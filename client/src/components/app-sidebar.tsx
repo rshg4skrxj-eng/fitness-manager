@@ -37,9 +37,9 @@ export function AppSidebar() {
 
   return (
     <Sidebar>
-      <SidebarHeader className="border-b border-sidebar-border p-4">
+      <SidebarHeader className="border-b border-sidebar-border p-6">
         <div className="flex items-center justify-center">
-          <img src={logoImg} alt="Estudio M Club Fitness" className="h-16 w-auto" />
+          <img src={logoImg} alt="Estudio M Club Fitness" className="h-24 w-auto" />
         </div>
       </SidebarHeader>
       <SidebarContent>

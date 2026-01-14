@@ -166,7 +166,7 @@ export function PdfExport({
       </head>
       <body>
         <div class="header">
-          <h1>FitTrack Pro</h1>
+          <h1>Estudio M Club Fitness</h1>
           <p>Reporte de Entrenamiento</p>
         </div>
         
@@ -251,7 +251,7 @@ export function PdfExport({
         ` : ""}
 
         <div class="footer">
-          <p>Generado por FitTrack Pro - ${format(new Date(), "d 'de' MMMM, yyyy", { locale: es })}</p>
+          <p>Generado por Estudio M Club Fitness - ${format(new Date(), "d 'de' MMMM, yyyy", { locale: es })}</p>
         </div>
       </body>
       </html>

@@ -12,6 +12,7 @@ import {
   SidebarFooter,
 } from "@/components/ui/sidebar";
 import { Users, Dumbbell, Calendar } from "lucide-react";
+import logoImg from "@assets/logo-em_1768419908304.png";
 
 const menuItems = [
   {
@@ -37,14 +38,8 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary">
-            <Dumbbell className="h-5 w-5 text-primary-foreground" />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-sidebar-foreground">FitTrack</h1>
-            <p className="text-xs text-muted-foreground">Gestión de Rutinas</p>
-          </div>
+        <div className="flex items-center justify-center">
+          <img src={logoImg} alt="Estudio M Club Fitness" className="h-16 w-auto" />
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -76,7 +71,7 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-4">
         <p className="text-xs text-muted-foreground text-center">
-          FitTrack Pro v1.0
+          Estudio M Club Fitness
         </p>
       </SidebarFooter>
     </Sidebar>

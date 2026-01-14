@@ -232,6 +232,52 @@ export async function registerRoutes(
     }
   });
 
+  // Advance week (next week)
+  app.post("/api/clients/:clientId/week-control/advance", async (req, res) => {
+    try {
+      const control = await storage.getWeekControlByClient(req.params.clientId);
+      if (!control) {
+        return res.status(404).json({ error: "No active week control found" });
+      }
+      const newWeek = Math.min(control.currentWeek + 1, 8);
+      const updated = await storage.updateWeekControl(control.id, { currentWeek: newWeek });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to advance week" });
+    }
+  });
+
+  // Go back week (previous week)
+  app.post("/api/clients/:clientId/week-control/back", async (req, res) => {
+    try {
+      const control = await storage.getWeekControlByClient(req.params.clientId);
+      if (!control) {
+        return res.status(404).json({ error: "No active week control found" });
+      }
+      const newWeek = Math.max(control.currentWeek - 1, 1);
+      const updated = await storage.updateWeekControl(control.id, { currentWeek: newWeek });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to go back week" });
+    }
+  });
+
+  // Set specific week
+  app.post("/api/clients/:clientId/week-control/set-week", async (req, res) => {
+    try {
+      const { week } = req.body;
+      const control = await storage.getWeekControlByClient(req.params.clientId);
+      if (!control) {
+        return res.status(404).json({ error: "No active week control found" });
+      }
+      const newWeek = Math.min(Math.max(week, 1), 8);
+      const updated = await storage.updateWeekControl(control.id, { currentWeek: newWeek });
+      res.json(updated);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to set week" });
+    }
+  });
+
   // ==================== ATTENDANCES ====================
 
   // Get all attendances

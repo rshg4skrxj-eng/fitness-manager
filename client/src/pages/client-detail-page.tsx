@@ -227,6 +227,34 @@ export default function ClientDetailPage() {
     },
   });
 
+  const advanceWeekMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/clients/${clientId}/week-control/advance`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId, "week-control"] });
+      toast({ title: "Avanzaste a la siguiente semana" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const goBackWeekMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", `/api/clients/${clientId}/week-control/back`);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/clients", clientId, "week-control"] });
+      toast({ title: "Retrocediste a la semana anterior" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
+    },
+  });
+
   const toggleAttendanceMutation = useMutation({
     mutationFn: async ({ date, routineId }: { date: string; routineId: string | null }) => {
       const res = await apiRequest("POST", `/api/clients/${clientId}/attendances`, {
@@ -473,10 +501,14 @@ export default function ClientDetailPage() {
             onToggleAttendance={(date, routineId) =>
               toggleAttendanceMutation.mutate({ date, routineId })
             }
+            onAdvanceWeek={() => advanceWeekMutation.mutate()}
+            onGoBackWeek={() => goBackWeekMutation.mutate()}
             isLoading={
               startWeekMutation.isPending ||
               stopWeekMutation.isPending ||
-              toggleAttendanceMutation.isPending
+              toggleAttendanceMutation.isPending ||
+              advanceWeekMutation.isPending ||
+              goBackWeekMutation.isPending
             }
           />
         </TabsContent>

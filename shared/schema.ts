@@ -16,28 +16,21 @@ export type Client = z.infer<typeof clientSchema>;
 export type InsertClient = z.infer<typeof insertClientSchema>;
 
 // Exercise schema with 4 weight columns (for 8 weeks, 2 weeks per column)
+// Each weight column is an array to support combined exercises with multiple weights
 export const exerciseSchema = z.object({
   id: z.string(),
   routineId: z.string(),
   name: z.string().default(""),
   sets: z.coerce.number().min(1).default(3),
   reps: z.coerce.number().min(1).default(10),
-  weight1: z.coerce.number().optional(), // Semanas 1-2
-  weight2: z.coerce.number().optional(), // Semanas 3-4
-  weight3: z.coerce.number().optional(), // Semanas 5-6
-  weight4: z.coerce.number().optional(), // Semanas 7-8
+  weights1: z.array(z.coerce.number().nullable()).default([null]), // Semanas 1-2
+  weights2: z.array(z.coerce.number().nullable()).default([null]), // Semanas 3-4
+  weights3: z.array(z.coerce.number().nullable()).default([null]), // Semanas 5-6
+  weights4: z.array(z.coerce.number().nullable()).default([null]), // Semanas 7-8
   order: z.coerce.number().default(0),
 });
 
-export const insertExerciseSchema = exerciseSchema.omit({ id: true }).extend({
-  sets: z.coerce.number().min(1).default(3),
-  reps: z.coerce.number().min(1).default(10),
-  weight1: z.union([z.coerce.number(), z.undefined(), z.null()]).optional().transform(v => v ?? undefined),
-  weight2: z.union([z.coerce.number(), z.undefined(), z.null()]).optional().transform(v => v ?? undefined),
-  weight3: z.union([z.coerce.number(), z.undefined(), z.null()]).optional().transform(v => v ?? undefined),
-  weight4: z.union([z.coerce.number(), z.undefined(), z.null()]).optional().transform(v => v ?? undefined),
-  order: z.coerce.number().default(0),
-});
+export const insertExerciseSchema = exerciseSchema.omit({ id: true });
 export type Exercise = z.infer<typeof exerciseSchema>;
 export type InsertExercise = z.infer<typeof insertExerciseSchema>;
 

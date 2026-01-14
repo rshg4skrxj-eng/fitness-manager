@@ -204,6 +204,18 @@ export class MemStorage implements IStorage {
       }
     }
 
+    // Helper to parse weight arrays
+    const parseWeights = (weights: any): (number | null)[] => {
+      if (!weights) return [null];
+      if (Array.isArray(weights)) {
+        return weights.map((w: any) => w != null ? (typeof w === 'number' ? w : parseFloat(w)) : null);
+      }
+      // Legacy single value support
+      if (typeof weights === 'number') return [weights];
+      if (typeof weights === 'string') return [parseFloat(weights) || null];
+      return [null];
+    };
+
     // Create new exercises with proper typing and ordering
     const created: Exercise[] = [];
     for (let i = 0; i < exercises.length; i++) {
@@ -215,10 +227,10 @@ export class MemStorage implements IStorage {
         name: ex.name || "",
         sets: typeof ex.sets === 'number' ? ex.sets : parseInt(ex.sets) || 3,
         reps: typeof ex.reps === 'number' ? ex.reps : parseInt(ex.reps) || 10,
-        weight1: ex.weight1 != null ? (typeof ex.weight1 === 'number' ? ex.weight1 : parseFloat(ex.weight1)) : undefined,
-        weight2: ex.weight2 != null ? (typeof ex.weight2 === 'number' ? ex.weight2 : parseFloat(ex.weight2)) : undefined,
-        weight3: ex.weight3 != null ? (typeof ex.weight3 === 'number' ? ex.weight3 : parseFloat(ex.weight3)) : undefined,
-        weight4: ex.weight4 != null ? (typeof ex.weight4 === 'number' ? ex.weight4 : parseFloat(ex.weight4)) : undefined,
+        weights1: parseWeights(ex.weights1),
+        weights2: parseWeights(ex.weights2),
+        weights3: parseWeights(ex.weights3),
+        weights4: parseWeights(ex.weights4),
         order: i,
       };
       this.exercises.set(id, exercise);

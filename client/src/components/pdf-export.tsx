@@ -212,17 +212,24 @@ export function PdfExport({
                     </tr>
                   </thead>
                   <tbody>
-                    ${routineExercises.map((ex) => `
+                    ${routineExercises.map((ex) => {
+                      const formatWeights = (weights: (number | null)[] | undefined) => {
+                        if (!weights || !Array.isArray(weights)) return "-";
+                        const valid = weights.filter((w): w is number => w !== null);
+                        if (valid.length === 0) return "-";
+                        return valid.map(w => w + " kg").join(" / ");
+                      };
+                      return `
                       <tr>
                         <td>${ex.name || "-"}</td>
                         <td>${ex.sets}</td>
                         <td>${ex.reps}</td>
-                        <td>${ex.weight1 ? ex.weight1 + " kg" : "-"}</td>
-                        <td>${ex.weight2 ? ex.weight2 + " kg" : "-"}</td>
-                        <td>${ex.weight3 ? ex.weight3 + " kg" : "-"}</td>
-                        <td>${ex.weight4 ? ex.weight4 + " kg" : "-"}</td>
+                        <td>${formatWeights(ex.weights1)}</td>
+                        <td>${formatWeights(ex.weights2)}</td>
+                        <td>${formatWeights(ex.weights3)}</td>
+                        <td>${formatWeights(ex.weights4)}</td>
                       </tr>
-                    `).join("")}
+                    `}).join("")}
                   </tbody>
                 </table>
               ` : `<p style="color: #666;">Sin ejercicios</p>`}

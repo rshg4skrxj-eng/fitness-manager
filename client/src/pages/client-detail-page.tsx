@@ -85,10 +85,16 @@ export default function ClientDetailPage() {
   });
 
   useEffect(() => {
-    if (exercises) {
-      setLocalExercises(exercises);
+    if (exercises && exercises.length >= 0) {
+      setLocalExercises(prev => {
+        // Only update if the data actually changed
+        if (JSON.stringify(prev) !== JSON.stringify(exercises)) {
+          return exercises;
+        }
+        return prev;
+      });
     }
-  }, [exercises]);
+  }, [JSON.stringify(exercises)]);
 
   const updateClientMutation = useMutation({
     mutationFn: async (data: Partial<Client>) => {
